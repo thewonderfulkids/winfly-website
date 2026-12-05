@@ -1,10 +1,12 @@
 import {NextResponse} from "next/server";
 const categories=new Set(["Mutual funds / SIP","Personal loan","Home loan","Loan against property","Business loan","Insurance","GrowthOS","Viora","WinDocs","SocioLedger","Vision AI","WinFlo","Other"]);
+const recent=new Map<string,number>();
+function reserve(key:string){const now=Date.now();for(const [k,t] of recent)if(now-t>60000)recent.delete(k);if(recent.has(key)||recent.size>=2000)return false;recent.set(key,now);return true}
 export async function POST(req:Request){
 const fail=(message:string,status:number)=>NextResponse.json({ok:false,message},{status});
 try{if(!["https://preview.winflyindia.in","https://winflyindia.in","https://www.winflyindia.in"].includes(req.headers.get("origin")||""))return fail("Invalid request origin.",403);
 if(Number(req.headers.get("content-length")||0)>8192)return fail("Request too large.",413);
-if(!req.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return fail("Invalid content type.",415);
+if(!req.headers.get("content-type")?.toLowerCase().split(";")[0].trim().toLowerCase().endsWith("application/json"))return fail("Invalid content type.",415);
 const reader=req.body?.getReader();if(!reader)return fail("Invalid request.",400);const decoder=new TextDecoder();let raw="",size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();return fail("Request too large.",413)}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode();
 const d=JSON.parse(raw);if(!d||typeof d!=="object")return fail("Invalid request.",400);
 const get=(k:string)=>typeof d[k]==="string"?d[k].trim():"";
@@ -12,6 +14,7 @@ const name=get("name").replace(/[<>&]/g,"").trim(),mobile=get("mobile"),email=ge
 if(get("website")||get("consent")!=="yes"||!name||name.length>100||! /^[6-9][0-9]{9}$/.test(mobile)||!categories.has(category)||message.length>500||email.length>254||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return fail("Please check your enquiry details.",400);
 const endpoint=process.env.GROWTHOS_LEAD_ENDPOINT;const workspaceId=process.env.GROWTHOS_WORKSPACE_ID;if(!endpoint||!workspaceId)return fail("Online enquiry is temporarily unavailable. Please contact us directly.",503);
 const url=new URL(endpoint);if(url.protocol!=="https:"||url.username||url.password||!["growthos.winflyindia.in","winfly-growthos.vercel.app"].includes(url.hostname)||url.pathname!=="/api/public-lead")return fail("Online enquiry is temporarily unavailable.",503);
+if(!reserve(mobile))return fail("Please wait before submitting another enquiry.",429);
 const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,mobile,email,serviceInterested:category,message:message+"\nContact consent: yes",workspaceId,source:"WinFly website"}),signal:AbortSignal.timeout(10000),redirect:"error"});
 if(response.status===429)return fail("Please wait before submitting another enquiry.",429);
 if(!response.ok)return fail("Unable to submit. Please contact us directly.",502);
