@@ -18,6 +18,9 @@ jobs:
       - run: npm ci
       - name: Dependency security report
         run: npm audit --omit=dev --json > dependency-audit.json || true
+      - name: Summarize dependency findings
+        run: |
+          node -e 'const a=require("./dependency-audit.json"); if(!a.metadata) throw Error("Audit unavailable"); console.log(JSON.stringify(a.metadata.vulnerabilities)); for(const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))'
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-audit
@@ -46,9 +49,11 @@ jobs:
             sleep 1
           done
           test "$(cat /tmp/winfly-health)" = "$GITHUB_SHA"
-          for route in / /about /services /investments /loans /insurance /ai-solutions /contact /admin /ecosystem/growthos /robots.txt /sitemap.xml; do
+          for route in / /about /services /investments /loans /insurance /ai-solutions /contact /admin /ecosystem/growthos /ecosystem/viora /ecosystem/windocs /ecosystem/socioledger /ecosystem/vision-ai /ecosystem/winflo /privacy /terms /robots.txt /sitemap.xml; do
             curl -fsS --max-time 15 "http://127.0.0.1:3100$route" -o /dev/null
           done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3100/api/enquiry)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/ecosystem/unknown-product)" = 404
       - uses: actions/upload-artifact@v4
         with:
           name: winfly-preview
