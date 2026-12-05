@@ -61,7 +61,7 @@ health() {
       asset=$(grep -oE '/_next/static/[^" ]+\.css' "$WORK/page" | head -n1 || true)
       disk="$APP/.next/static/${asset#/_next/static/}"
       echo "Health attempt $attempt: asset=$asset build=$expected"
-      if cmp -s "$WORK/page" "$APP/.next/server/app/index.html" && [[ -n "$asset" && -f "$disk" ]] && curl -fsS --max-time 30 --resolve preview.winflyindia.in:443:142.132.155.239 "https://preview.winflyindia.in$asset" -o "$WORK/asset" && cmp -s "$WORK/asset" "$disk"; then return 0; fi
+      if curl -fsS --max-time 30 --resolve preview.winflyindia.in:443:142.132.155.239 "https://preview.winflyindia.in/api/deploy-health" -o "$WORK/health" && [[ "$(cat "$WORK/health")" == "$expected" ]] && [[ -n "$asset" && -f "$disk" ]] && curl -fsS --max-time 30 --resolve preview.winflyindia.in:443:142.132.155.239 "https://preview.winflyindia.in$asset" -o "$WORK/asset" && cmp -s "$WORK/asset" "$disk"; then return 0; fi
     fi
     echo "Health check failed on attempt $attempt"
     cat "$WORK/headers" 2>/dev/null || true
