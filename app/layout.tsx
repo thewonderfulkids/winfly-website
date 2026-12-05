@@ -1,3 +1,3 @@
-import type { Metadata } from "next"; import "./globals.css";
+import type { Metadata } from "next"; import "./globals.css"; import Link from "next/link";
 export const metadata: Metadata={title:"WinFly | Technology. Intelligence. Growth.",description:"Explore WinFly's technology, financial services and digital wellness ecosystem."};
-export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
+export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}<div className="section" role="navigation" aria-label="Corporate directory"><p className="eyebrow">WINFLY / DIRECTORY</p><div className="grid grid-cols-2 gap-4 md:grid-cols-4"><Link href="/about">Company</Link><Link href="/services">Financial services</Link><Link href="/ai-solutions">AI solutions</Link><Link href="/#ecosystem">Ecosystem</Link><Link href="/contact">Contact</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></div></div></body></html>}
