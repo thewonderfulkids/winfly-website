@@ -16,6 +16,19 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Prepare compatible dependency remediation candidate
+        run: |
+          mkdir -p /tmp/winfly-remediation
+          cp package.json package-lock.json /tmp/winfly-remediation/
+          cd /tmp/winfly-remediation
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          npm audit --omit=dev --json > audit-after.json || true
+          node -e 'const a=require("./audit-after.json"); console.log("Candidate audit:",JSON.stringify(a.metadata?.vulnerabilities||a.error))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation-candidate
+          path: /tmp/winfly-remediation/
+          retention-days: 7
       - name: Dependency security report
         run: npm audit --omit=dev --json > dependency-audit.json || true
       - name: Summarize dependency findings
