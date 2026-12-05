@@ -27,14 +27,14 @@ test -s "$WORK/release/.next/BUILD_ID"
 test -d "$WORK/release/node_modules"
 preview_pids() {
   local pid args cwd
-  while read -r pid args; do
+  ps -ww -u "$(id -u)" -o pid=,args= | while read -r pid args; do
     case "$args" in
       "lsnode:$APP/"*) printf '%s\n' "$pid" ;;
       next-server*)
         cwd=$(readlink "/proc/$pid/cwd" 2>/dev/null || true)
         if [[ "$cwd" == "$APP" ]]; then printf '%s\n' "$pid"; fi ;;
     esac
-  done < <(ps -ww -u "$(id -u)" -o pid=,args=)
+  done
 }
 restart() {
   local pids pid
