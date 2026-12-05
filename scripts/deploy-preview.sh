@@ -34,14 +34,19 @@ restart() {
   sleep 5
 }
 health() {
-  local asset
+  local asset disk expected
+  expected=$(cat "$WORK/release/.next/BUILD_ID")
   for attempt in 1 2 3; do
     if curl -fsS --max-time 45 --resolve preview.winflyindia.in:443:142.132.155.239 -D "$WORK/headers" -o "$WORK/page" "https://preview.winflyindia.in/?deploy=$RUN-$attempt" &&
        grep -qi '^content-type: text/html' "$WORK/headers" &&
        grep -qi '^x-powered-by: Next.js' "$WORK/headers"; then
       asset=$(grep -oE '/_next/static/[^" ]+\.css' "$WORK/page" | head -n1 || true)
-      if [[ -n "$asset" && -f "$APP$asset" ]] && curl -fsS --max-time 30 --resolve preview.winflyindia.in:443:142.132.155.239 "https://preview.winflyindia.in$asset" -o "$WORK/asset" && cmp -s "$WORK/asset" "$APP$asset"; then return 0; fi
+      disk="$APP/.next/static/${asset#/_next/static/}"
+      echo "Health attempt $attempt: asset=$asset build=$expected"
+      if grep -Fq "$expected" "$WORK/page" && [[ -n "$asset" && -f "$disk" ]] && curl -fsS --max-time 30 --resolve preview.winflyindia.in:443:142.132.155.239 "https://preview.winflyindia.in$asset" -o "$WORK/asset" && cmp -s "$WORK/asset" "$disk"; then return 0; fi
     fi
+    echo "Health check failed on attempt $attempt"
+    cat "$WORK/headers" 2>/dev/null || true
     sleep 5
   done
   return 1
@@ -52,7 +57,8 @@ rsync -a "$APP/" "$BACKUP/"
 rollback() {
   echo "Deployment failed; restoring $BACKUP"
   rsync -a --delete --exclude=tmp/ --exclude=stderr.log "$BACKUP/" "$APP/"
-  restart
+  restart || return 1
+  curl -fsS --max-time 45 --resolve preview.winflyindia.in:443:142.132.155.239 -o /dev/null -w "Rollback HTTP: %{http_code}\\n" https://preview.winflyindia.in/
 }
 if rsync -a --delete --exclude=tmp/ --exclude=stderr.log "$WORK/release/" "$APP/" && restart && health; then
   printf '%s\n' "$RUN" > "$BASE/deployed-run"
