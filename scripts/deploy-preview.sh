@@ -24,6 +24,7 @@ mkdir "$WORK/release"
 tar -xzf "$WORK/preview.tar.gz" -C "$WORK/release"
 test -s "$WORK/release/server.js"
 test -s "$WORK/release/.next/BUILD_ID"
+test -s "$WORK/release/.next/WINFLY_RELEASE"
 test -d "$WORK/release/node_modules"
 preview_pids() {
   local pid args cwd
@@ -53,7 +54,7 @@ restart() {
 }
 health() {
   local asset disk expected
-  expected=$(cat "$WORK/release/.next/BUILD_ID")
+  expected=$(cat "$WORK/release/.next/WINFLY_RELEASE")
   for attempt in 1 2 3; do
     if curl -fsS --max-time 45 --resolve preview.winflyindia.in:443:142.132.155.239 -H "Cache-Control: no-cache" -D "$WORK/headers" -o "$WORK/page" "https://preview.winflyindia.in/?deploy=$RUN-$attempt" &&
        grep -qi '^content-type: text/html' "$WORK/headers" &&
@@ -83,6 +84,8 @@ if rsync -a --delete --exclude=tmp/ --exclude=stderr.log "$WORK/release/" "$APP/
   echo "SUCCESS: run $RUN"
   find "$BASE/backups" -maxdepth 1 -type d -name 'auto-*' -printf '%f\n' | sort -r | tail -n +4 | while IFS= read -r old; do rm -rf "$BASE/backups/$old"; done
 else
-  rollback
+  if rollback; then
+    rm -rf "$BACKUP"
+  fi
   exit 1
 fi
