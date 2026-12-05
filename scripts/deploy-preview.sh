@@ -25,15 +25,26 @@ tar -xzf "$WORK/preview.tar.gz" -C "$WORK/release"
 test -s "$WORK/release/server.js"
 test -s "$WORK/release/.next/BUILD_ID"
 test -d "$WORK/release/node_modules"
+preview_pids() {
+  local pid args cwd
+  while read -r pid args; do
+    case "$args" in
+      "lsnode:$APP/"*) printf '%s\n' "$pid" ;;
+      next-server*)
+        cwd=$(readlink "/proc/$pid/cwd" 2>/dev/null || true)
+        if [[ "$cwd" == "$APP" ]]; then printf '%s\n' "$pid"; fi ;;
+    esac
+  done < <(ps -ww -u "$(id -u)" -o pid=,args=)
+}
 restart() {
-  local pids
-  pids=$(ps -u "$(id -u)" -o pid=,args= | awk -v app="lsnode:$APP/" '$2 == app {print $1}')
+  local pids pid
+  pids=$(preview_pids)
   echo "Recycling preview processes: ${pids:-none}"
   if [[ -n "$pids" ]]; then
     kill -TERM $pids || true
     sleep 3
-    for pid in $pids; do
-      if ps -p "$pid" -o args= | awk -v app="lsnode:$APP/" '$1 == app {found=1} END {exit !found}'; then kill -KILL "$pid" || true; fi
+    for pid in $(preview_pids); do
+      kill -KILL "$pid" || true
     done
   fi
   mkdir -p "$APP/tmp"
@@ -44,7 +55,7 @@ health() {
   local asset disk expected
   expected=$(cat "$WORK/release/.next/BUILD_ID")
   for attempt in 1 2 3; do
-    if curl -fsS --max-time 45 --resolve preview.winflyindia.in:443:142.132.155.239 -D "$WORK/headers" -o "$WORK/page" "https://preview.winflyindia.in/?deploy=$RUN-$attempt" &&
+    if curl -fsS --max-time 45 --resolve preview.winflyindia.in:443:142.132.155.239 -H "Cache-Control: no-cache" -D "$WORK/headers" -o "$WORK/page" "https://preview.winflyindia.in/?deploy=$RUN-$attempt" &&
        grep -qi '^content-type: text/html' "$WORK/headers" &&
        grep -qi '^x-powered-by: Next.js' "$WORK/headers"; then
       asset=$(grep -oE '/_next/static/[^" ]+\.css' "$WORK/page" | head -n1 || true)
