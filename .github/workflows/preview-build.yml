@@ -25,12 +25,15 @@ jobs:
           retention-days: 7
       - run: npx tsc --noEmit
       - run: npm run build
+        env:
+          NEXT_PUBLIC_WINFLY_RELEASE: ${{ github.sha }}
       - name: Package standalone
         run: |
           test -f .next/standalone/server.js
           mkdir -p .next/standalone/.next
           cp -a .next/static .next/standalone/.next/
           cp -a public .next/standalone/
+          printf '%s' "$GITHUB_SHA" > .next/standalone/.next/WINFLY_RELEASE
           tar -czf preview.tar.gz -C .next/standalone .
       - uses: actions/upload-artifact@v4
         with:
