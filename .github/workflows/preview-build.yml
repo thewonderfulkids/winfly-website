@@ -35,6 +35,20 @@ jobs:
           cp -a public .next/standalone/
           printf '%s' "$GITHUB_SHA" > .next/standalone/.next/WINFLY_RELEASE
           tar -czf preview.tar.gz -C .next/standalone .
+      - name: Standalone smoke test
+        run: |
+          cd .next/standalone
+          PORT=3100 HOSTNAME=127.0.0.1 node server.js > /tmp/winfly-smoke.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3100/api/deploy-health -o /tmp/winfly-health; then break; fi
+            sleep 1
+          done
+          test "$(cat /tmp/winfly-health)" = "$GITHUB_SHA"
+          for route in / /about /services /investments /loans /insurance /ai-solutions /contact /admin /ecosystem/growthos /robots.txt /sitemap.xml; do
+            curl -fsS --max-time 15 "http://127.0.0.1:3100$route" -o /dev/null
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: winfly-preview
