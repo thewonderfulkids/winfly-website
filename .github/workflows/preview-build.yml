@@ -1,0 +1,32 @@
+name: Preview build
+on:
+  push:
+    branches: [develop/website-v3]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - name: Package standalone
+        run: |
+          test -f .next/standalone/server.js
+          mkdir -p .next/standalone/.next
+          cp -a .next/static .next/standalone/.next/
+          cp -a public .next/standalone/
+          tar -czf preview.tar.gz -C .next/standalone .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winfly-preview
+          path: preview.tar.gz
+          retention-days: 7
