@@ -28,7 +28,14 @@ test -d "$WORK/release/node_modules"
 restart() {
   local pids
   pids=$(ps -u "$(id -u)" -o pid=,args= | awk -v app="lsnode:$APP/" '$2 == app {print $1}')
-  if [[ -n "$pids" ]]; then kill -TERM $pids || true; fi
+  echo "Recycling preview processes: ${pids:-none}"
+  if [[ -n "$pids" ]]; then
+    kill -TERM $pids || true
+    sleep 3
+    for pid in $pids; do
+      if ps -p "$pid" -o args= | awk -v app="lsnode:$APP/" '$1 == app {found=1} END {exit !found}'; then kill -KILL "$pid" || true; fi
+    done
+  fi
   mkdir -p "$APP/tmp"
   touch "$APP/tmp/restart.txt"
   sleep 5
@@ -43,7 +50,7 @@ health() {
       asset=$(grep -oE '/_next/static/[^" ]+\.css' "$WORK/page" | head -n1 || true)
       disk="$APP/.next/static/${asset#/_next/static/}"
       echo "Health attempt $attempt: asset=$asset build=$expected"
-      if grep -Fq "$expected" "$WORK/page" && [[ -n "$asset" && -f "$disk" ]] && curl -fsS --max-time 30 --resolve preview.winflyindia.in:443:142.132.155.239 "https://preview.winflyindia.in$asset" -o "$WORK/asset" && cmp -s "$WORK/asset" "$disk"; then return 0; fi
+      if cmp -s "$WORK/page" "$APP/.next/server/app/index.html" && [[ -n "$asset" && -f "$disk" ]] && curl -fsS --max-time 30 --resolve preview.winflyindia.in:443:142.132.155.239 "https://preview.winflyindia.in$asset" -o "$WORK/asset" && cmp -s "$WORK/asset" "$disk"; then return 0; fi
     fi
     echo "Health check failed on attempt $attempt"
     cat "$WORK/headers" 2>/dev/null || true
