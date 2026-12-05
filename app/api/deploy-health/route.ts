@@ -1,4 +1,3 @@
-import {readFile} from "node:fs/promises";
-import path from "node:path";
 export const dynamic="force-dynamic";
-export async function GET(){try{return new Response((await readFile(path.join(process.cwd(),".next","BUILD_ID"),"utf8")).trim(),{headers:{"Cache-Control":"no-store","Content-Type":"text/plain"}})}catch{return new Response("Unavailable",{status:503})}}
+const release=process.env.NEXT_PUBLIC_WINFLY_RELEASE||"";
+export async function GET(){return new Response(release||"Unavailable",{status:release?200:503,headers:{"Cache-Control":"no-store","Content-Type":"text/plain"}})}
