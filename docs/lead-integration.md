@@ -1,0 +1,3 @@
+# GrowthOS integration
+
+Set runtime GROWTHOS_LEAD_ENDPOINT to the verified deployed HTTPS /api/public-lead URL and GROWTHOS_WORKSPACE_ID to the intended workspace. Do not put these settings in client code. The adapter requires success=true and a leadId. Confirm deployment matches inspected source before testing. Use a consented test lead and verify CRM receipt. The upstream rate limiter groups by IP, mobile and email; server proxy traffic may share an IP and be blocked. Do not bypass upstream protection; coordinate a trusted integration-specific limiter before production. Admin CMS remains disabled pending authentication and durable storage.
