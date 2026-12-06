@@ -44,6 +44,12 @@ jobs:
           name: dependency-audit
           path: dependency-audit.json
           retention-days: 7
+      - name: Full dependency audit report
+        run: npm audit --json > full-dependency-audit.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-dependency-audit
+          path: full-dependency-audit.json
       - run: npx tsc --noEmit
       - run: npm run build
         env:
@@ -72,6 +78,14 @@ jobs:
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3100/api/enquiry)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/ecosystem/unknown-product)" = 404
+          curl -fsS -D /tmp/winfly-admin-headers http://127.0.0.1:3100/admin -o /dev/null
+          grep -qi '^cache-control:.*no-store' /tmp/winfly-admin-headers
+          grep -qi '^x-frame-options: DENY' /tmp/winfly-admin-headers
+          grep -qi '^x-content-type-options: nosniff' /tmp/winfly-admin-headers
+          curl -fsS http://127.0.0.1:3100/sitemap.xml -o /tmp/winfly-sitemap
+          grep -q 'https://winflyindia.in/business-solutions' /tmp/winfly-sitemap
+          grep -q 'https://winflyindia.in/ecosystem</loc>' /tmp/winfly-sitemap
+          curl -fsS -H 'Host: preview.winflyindia.in' http://127.0.0.1:3100/robots.txt | grep -q 'Disallow: /'
           base=http://127.0.0.1:3100/api/enquiry
           origin='Origin: https://preview.winflyindia.in'
           json='Content-Type: application/json'
