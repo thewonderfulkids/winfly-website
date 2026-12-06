@@ -1,0 +1,5 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {growthEndpoint,confirmedLead} from "../app/api/enquiry/contract.mjs";
+test("only approved GrowthOS endpoint accepted",()=>{for(const host of ["growthos.winflyindia.in","winfly-growthos.vercel.app"])assert.ok(growthEndpoint("https://"+host+"/api/public-lead","fixture"));for(const url of ["http://growthos.winflyindia.in/api/public-lead","https://growthos.winflyindia.in.evil.test/api/public-lead","https://user@growthos.winflyindia.in/api/public-lead","https://growthos.winflyindia.in/api/public-lead?x=1","https://growthos.winflyindia.in/other","invalid"])assert.equal(growthEndpoint(url,"fixture"),null);assert.equal(growthEndpoint("https://growthos.winflyindia.in/api/public-lead"," "),null)});
+test("only explicit lead confirmation accepted",()=>{assert.equal(confirmedLead({success:true,leadId:"fixture"}),true);for(const v of [null,[],{}, {success:true,leadId:" "},{success:false,leadId:"fixture"},{success:true,leadId:123}])assert.equal(confirmedLead(v),false)});
