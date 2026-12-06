@@ -32,7 +32,7 @@ jobs:
         with:
           name: full-dependency-audit
           path: full-dependency-audit.json
-      - run: node --test tests/finance-math.test.mjs
+      - run: node --test tests/*.test.mjs
       - run: npx tsc --noEmit
       - run: npm run build
         env:
@@ -40,6 +40,8 @@ jobs:
       - name: Package standalone
         run: |
           test -f .next/standalone/server.js
+          node scripts/prepare-standalone.cjs .next/standalone/server.js
+          node --check .next/standalone/server.js
           mkdir -p .next/standalone/.next
           cp -a .next/static .next/standalone/.next/
           cp -a public .next/standalone/
@@ -51,9 +53,12 @@ jobs:
       - name: Standalone smoke test
         run: |
           cd .next/standalone
+          cms_dir=$(mktemp -d)
+          printf "WINFLY_ADMIN_ACCESS_TOKEN=CiFixture1!\nWINFLY_ADMIN_DATA_DIR=%s\n" "$cms_dir" > .env.local
+          chmod 600 .env.local
           GROWTHOS_LEAD_ENDPOINT= GROWTHOS_WORKSPACE_ID= PORT=3100 HOSTNAME=127.0.0.1 node server.js > /tmp/winfly-smoke.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          trap 'kill "$pid" 2>/dev/null || true; rm -f .env.local; rm -rf "$cms_dir"' EXIT
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3100/api/deploy-health -o /tmp/winfly-health; then break; fi
             sleep 1
@@ -65,6 +70,8 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3100/api/enquiry)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/ecosystem/unknown-product)" = 404
           curl -fsS -D /tmp/winfly-admin-headers http://127.0.0.1:3100/admin -o /dev/null
+          curl -fsS http://127.0.0.1:3100/admin -o /tmp/winfly-admin-body
+          grep -q "Access password" /tmp/winfly-admin-body
           grep -qi '^cache-control:.*no-store' /tmp/winfly-admin-headers
           grep -qi '^x-frame-options: DENY' /tmp/winfly-admin-headers
           grep -qi '^x-content-type-options: nosniff' /tmp/winfly-admin-headers
