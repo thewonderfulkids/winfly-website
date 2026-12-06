@@ -122,3 +122,37 @@ jobs:
             release-package-lock.json
           retention-days: 7
 
+  persist-reviewed-candidate:
+    if: github.event_name == 'push' && github.event.head_commit.message == 'REL-04 persist audited dependency lockfile'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop/website-v3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-candidate
+          path: candidate
+      - name: Validate and persist candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cmp package.json candidate/package.json
+          node -e 'const a=require("./candidate/candidate-audit.json"); if(a.metadata?.vulnerabilities?.total!==0) process.exit(1)'
+          cp candidate/package-lock.json package-lock.json
+          npm ci
+          npm audit --audit-level=low
+          node --test tests/*.test.mjs
+          npx tsc --noEmit
+          NEXT_PUBLIC_WINFLY_RELEASE="$GITHUB_SHA" npm run build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then echo "Lockfile already current"; exit 0; fi
+          git commit -m "REL-04 persist validated zero-vulnerability lockfile"
+          git push origin HEAD:develop/website-v3
