@@ -1,3 +1,4 @@
+import SiteNavigation from "../site-navigation";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -7,8 +8,8 @@ export const metadata: Metadata = {
 };
 export default function TermsPage() {
   return (
-    <main className="section ">
-      <section className="max-w-3xl space-y-4">
+    <main className="legal-page"><SiteNavigation/>
+      <section className="section max-w-3xl space-y-4">
         <h1 className="text-2xl font-semibold ">
           Terms &amp; Conditions
         </h1>
