@@ -109,3 +109,28 @@ jobs:
             release-package.json
             release-package-lock.json
           retention-days: 7
+
+  persist-dependencies:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop/website-v3' && github.event.head_commit.message == 'REL-01 persist tested dependency baseline and document release gates'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-remediation-candidate
+          path: /tmp/validated-dependencies
+      - name: Persist only tested dependency manifests
+        run: |
+          node -e 'const a=require("/tmp/validated-dependencies/audit-after.json"); if(a.metadata?.vulnerabilities?.total!==0) process.exit(1)'
+          cp /tmp/validated-dependencies/package.json /tmp/validated-dependencies/package-lock.json .
+          git add -- package.json package-lock.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "SEC-01 persist CI-tested dependency manifests"
+          git push origin HEAD:refs/heads/develop/website-v3

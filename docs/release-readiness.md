@@ -1,15 +1,13 @@
-# Release readiness
-Do not change production DNS until all gates pass.
-## Preview host
-Update the installed deploy script from develop/website-v3 using the existing read-only deploy key. Validate with bash -n before replacing it. Run it manually and check the deployed-run marker and HTTPS health endpoint. The health endpoint must match the deployed commit SHA.
-## Runtime configuration
-Set WINFLY_ADMIN_ACCESS_TOKEN to a unique random secret of at least 32 characters. Set WINFLY_ADMIN_DATA_DIR to a private absolute directory outside the application and document roots, with mode 700. Never commit credentials. Set GROWTHOS_LEAD_ENDPOINT to the verified HTTPS public-lead endpoint and GROWTHOS_WORKSPACE_ID to the approved workspace. Keep WINFLY_PUBLIC_INDEXING disabled on preview.
-## Acceptance gates
-- Review dependency audit findings and remediate applicable high/critical vulnerabilities before launch.
-- Verify admin sign-in, draft, publish, version restoration and logout; back up private CMS data.
-- Submit an explicitly consented test lead and confirm it in GrowthOS. Verify repeated independent leads work; investigate upstream rate limiting if not.
-- Test all public pages, calculators, mobile navigation, legal disclosures and accessibility on real devices.
-- Protect preview access without breaking deployment health checks.
-- Record existing DNS and rollback values; preserve MX, TXT, mail and other application records.
-- Configure production application, SSL, runtime secrets and storage; validate before switching root/www.
-- Enable production indexing only after successful production smoke tests.
+# Release readiness gates
+
+Production remains unchanged until all gates are verified and owner approval is recorded.
+
+- Confirm branch HEAD and successful CI for that exact SHA. The one-time dependency persistence job may create a new SHA without triggering CI; validate that SHA before release.
+- Verify zero production audit findings on committed manifests using npm ci and npm audit --omit=dev. Review full development audit separately.
+- Verify preview /api/deploy-health equals the approved build SHA and validate the release archive SHA-256 before extraction.
+- Confirm private persistent CMS data directory, permissions, shared enquiry throttling, admin login/logout, draft, publish and restore.
+- Submit one explicitly authorized test enquiry and confirm its lead ID in GrowthOS; do not change GrowthOS configuration.
+- Validate mobile and desktop navigation, calculators, forms, legal pages and accessibility.
+- Back up current production application, persistent CMS data and configuration securely outside the public document root; verify restoration procedure.
+- Record previous release SHA and artifact, then obtain owner approval before switching production. Roll back application and compatible data if smoke tests fail.
+- Do not modify DNS, email or other WinFly applications as part of this release.
