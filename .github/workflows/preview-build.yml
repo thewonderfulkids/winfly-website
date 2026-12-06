@@ -50,6 +50,10 @@ jobs:
           sha256sum preview.tar.gz > preview.tar.gz.sha256
           cp package.json release-package.json
           cp package-lock.json release-package-lock.json
+          sha256sum -c preview.tar.gz.sha256
+          tar -tzf preview.tar.gz > /tmp/winfly-package-files
+          if grep -Eq '(^|/)\.env($|\.)' /tmp/winfly-package-files; then echo "Environment file found in release"; exit 1; fi
+          tar -xOzf preview.tar.gz ./.next/WINFLY_RELEASE | grep -Fx "$GITHUB_SHA"
       - name: Standalone smoke test
         run: |
           cd .next/standalone
