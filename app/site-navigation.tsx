@@ -1,0 +1,6 @@
+"use client";
+import Link from "next/link";
+import {usePathname} from "next/navigation";
+import {useEffect,useRef} from "react";
+const links=[["Home","/"],["Financial services","/services"],["Business solutions","/business-solutions"],["AI solutions","/ai-solutions"],["Ecosystem","/ecosystem"],["Company","/about"],["Contact","/contact"]];
+export default function SiteNavigation(){const path=usePathname();const menu=useRef<HTMLDetailsElement>(null);useEffect(()=>{if(menu.current)menu.current.open=false},[path]);return <header className="nav site-nav"><Link href="/" className="brand" aria-label="WinFly home">WINFLY<span>.</span></Link><nav aria-label="Main navigation">{links.slice(1,-1).map(([name,url])=><Link key={url} href={url} aria-current={path===url?"page":undefined}>{name}</Link>)}</nav><details ref={menu} className="mobile-command" onKeyDown={e=>{if(e.key==="Escape"){e.currentTarget.open=false;e.currentTarget.querySelector("summary")?.focus()}}}><summary>Menu</summary><nav className="command-panel" aria-label="Mobile navigation">{links.map(([name,url])=><Link key={url} href={url} aria-current={path===url?"page":undefined} onClick={()=>{if(menu.current)menu.current.open=false}}>{name}</Link>)}</nav></details><Link className="outline" href="/contact">Contact</Link></header>}
