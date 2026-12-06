@@ -75,6 +75,10 @@ jobs:
           grep -qi '^cache-control:.*no-store' /tmp/winfly-admin-headers
           grep -qi '^x-frame-options: DENY' /tmp/winfly-admin-headers
           grep -qi '^x-content-type-options: nosniff' /tmp/winfly-admin-headers
+          grep -qi '^x-robots-tag:.*noindex' /tmp/winfly-admin-headers
+          grep -qi '^content-security-policy:.*frame-ancestors' /tmp/winfly-admin-headers
+          grep -qi '^strict-transport-security:' /tmp/winfly-admin-headers
+          if grep -qi '^x-powered-by:' /tmp/winfly-admin-headers; then exit 1; fi
           curl -fsS http://127.0.0.1:3100/sitemap.xml -o /tmp/winfly-sitemap
           grep -q 'https://winflyindia.in/business-solutions' /tmp/winfly-sitemap
           grep -q 'https://winflyindia.in/ecosystem</loc>' /tmp/winfly-sitemap
