@@ -26,26 +26,15 @@ jobs:
           name: dependency-audit
           path: dependency-audit.json
           retention-days: 7
-      - name: Development dependency remediation candidate (report only)
-        run: |
-          candidate=$(mktemp -d)
-          cp package.json package-lock.json "$candidate/"
-          (cd "$candidate" && npm audit fix --package-lock-only --ignore-scripts --no-fund > candidate-fix.log 2>&1 || true)
-          (cd "$candidate" && npm audit --json > candidate-audit.json || true)
-          mkdir -p dependency-candidate
-          cp "$candidate"/package.json "$candidate"/package-lock.json "$candidate"/candidate-fix.log "$candidate"/candidate-audit.json dependency-candidate/
-          test -s dependency-candidate/candidate-audit.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dependency-candidate
-          path: dependency-candidate/
-          retention-days: 7
       - name: Full dependency audit report
         run: npm audit --json > full-dependency-audit.json || true
       - uses: actions/upload-artifact@v4
         with:
           name: full-dependency-audit
           path: full-dependency-audit.json
+      - name: Enforce full dependency security gate
+        run: |
+          node -e 'const a=require("./full-dependency-audit.json"); if(a.metadata?.vulnerabilities?.total!==0) throw Error("Full dependency audit failed"); console.log(JSON.stringify(a.metadata.vulnerabilities))'
       - run: node --test tests/*.test.mjs
       - run: npx tsc --noEmit
       - run: npm run build
@@ -122,37 +111,3 @@ jobs:
             release-package-lock.json
           retention-days: 7
 
-  persist-reviewed-candidate:
-    if: github.event_name == 'push' && github.event.head_commit.message == 'REL-04 persist audited dependency lockfile'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: develop/website-v3
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/download-artifact@v4
-        with:
-          name: dependency-candidate
-          path: candidate
-      - name: Validate and persist candidate
-        run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          cmp package.json candidate/package.json
-          node -e 'const a=require("./candidate/candidate-audit.json"); if(a.metadata?.vulnerabilities?.total!==0) process.exit(1)'
-          cp candidate/package-lock.json package-lock.json
-          npm ci
-          npm audit --audit-level=low
-          node --test tests/*.test.mjs
-          npx tsc --noEmit
-          NEXT_PUBLIC_WINFLY_RELEASE="$GITHUB_SHA" npm run build
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then echo "Lockfile already current"; exit 0; fi
-          git commit -m "REL-04 persist validated zero-vulnerability lockfile"
-          git push origin HEAD:develop/website-v3
