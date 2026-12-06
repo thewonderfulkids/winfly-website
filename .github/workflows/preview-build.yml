@@ -26,6 +26,20 @@ jobs:
           name: dependency-audit
           path: dependency-audit.json
           retention-days: 7
+      - name: Development dependency remediation candidate (report only)
+        run: |
+          candidate=$(mktemp -d)
+          cp package.json package-lock.json "$candidate/"
+          (cd "$candidate" && npm audit fix --package-lock-only --ignore-scripts --no-fund > candidate-fix.log 2>&1 || true)
+          (cd "$candidate" && npm audit --json > candidate-audit.json || true)
+          mkdir -p dependency-candidate
+          cp "$candidate"/package.json "$candidate"/package-lock.json "$candidate"/candidate-fix.log "$candidate"/candidate-audit.json dependency-candidate/
+          test -s dependency-candidate/candidate-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-candidate
+          path: dependency-candidate/
+          retention-days: 7
       - name: Full dependency audit report
         run: npm audit --json > full-dependency-audit.json || true
       - uses: actions/upload-artifact@v4
