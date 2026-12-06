@@ -1,4 +1,5 @@
 import {NextResponse} from "next/server";
+import {createHash} from "node:crypto";
 const categories=new Set(["Mutual funds / SIP","Personal loan","Home loan","Loan against property","Business loan","Insurance","GrowthOS","Viora","WinDocs","SocioLedger","Vision AI","WinFlo","Other"]);
 const recent=new Map<string,number>();
 function reserve(key:string){const now=Date.now();for(const [k,t] of recent)if(now-t>60000)recent.delete(k);if(recent.has(key)||recent.size>=2000)return false;recent.set(key,now);return true}
@@ -13,11 +14,11 @@ const get=(k:string)=>typeof d[k]==="string"?d[k].trim():"";
 const name=get("name").replace(/[<>&]/g,"").trim(),mobile=get("mobile"),email=get("email"),category=get("category"),message=get("message");
 if(get("website")||get("consent")!=="yes"||!name||name.length>100||! /^[6-9][0-9]{9}$/.test(mobile)||!categories.has(category)||message.length>500||email.length>254||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return fail("Please check your enquiry details.",400);
 const endpoint=process.env.GROWTHOS_LEAD_ENDPOINT;const workspaceId=process.env.GROWTHOS_WORKSPACE_ID;if(!endpoint||!workspaceId)return fail("Online enquiry is temporarily unavailable. Please contact us directly.",503);
-const url=new URL(endpoint);if(url.protocol!=="https:"||url.username||url.password||url.port||url.search||url.hash||!["growthos.winflyindia.in","winfly-growthos.vercel.app"].includes(url.hostname)||url.pathname!=="/api/public-lead")return fail("Online enquiry is temporarily unavailable.",503);
-if(!reserve(mobile))return fail("Please wait before submitting another enquiry.",429);
+let url:URL;try{url=new URL(endpoint)}catch{return fail("Online enquiry is temporarily unavailable.",503)}if(url.protocol!=="https:"||url.username||url.password||url.port||url.search||url.hash||!["growthos.winflyindia.in","winfly-growthos.vercel.app"].includes(url.hostname)||url.pathname!=="/api/public-lead")return fail("Online enquiry is temporarily unavailable.",503);
+if(!reserve(createHash("sha256").update(mobile).digest("hex")))return fail("Please wait before submitting another enquiry.",429);
 const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,mobile,email,serviceInterested:category,message:message+"\nContact consent: yes",workspaceId,source:"WinFly website"}),signal:AbortSignal.timeout(10000),redirect:"error"});
 if(response.status===429)return fail("Please wait before submitting another enquiry.",429);
 if(!response.ok)return fail("Unable to submit. Please contact us directly.",502);
-const result=await response.json();if(result.success!==true||typeof result.leadId!=="string"||!result.leadId)return fail("Unable to confirm receipt. Please contact us directly.",502);
+const result=await response.json();if(!result||typeof result!=="object"||result.success!==true||typeof result.leadId!=="string"||!result.leadId)return fail("Unable to confirm receipt. Please contact us directly.",502);
 return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});
 }catch{return fail("Unable to submit. Please contact us directly.",502)}}

@@ -59,7 +59,7 @@ jobs:
       - name: Standalone smoke test
         run: |
           cd .next/standalone
-          PORT=3100 HOSTNAME=127.0.0.1 node server.js > /tmp/winfly-smoke.log 2>&1 &
+          GROWTHOS_LEAD_ENDPOINT= GROWTHOS_WORKSPACE_ID= PORT=3100 HOSTNAME=127.0.0.1 node server.js > /tmp/winfly-smoke.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
@@ -72,6 +72,17 @@ jobs:
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3100/api/enquiry)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/ecosystem/unknown-product)" = 404
+          base=http://127.0.0.1:3100/api/enquiry
+          origin='Origin: https://preview.winflyindia.in'
+          json='Content-Type: application/json'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" -H 'Content-Type: text/plain' -d '{}' "$base")" = 415
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" -H "$json" -d '{' "$base")" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" -H "$json" -d '[]' "$base")" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" -H "$json" -d '{"name":"CI fixture","mobile":"9999999999","category":"GrowthOS","consent":"no"}' "$base")" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" -H "$json" -d '{"name":"CI fixture","mobile":"9999999999","category":"GrowthOS","consent":"yes","website":"bot"}' "$base")" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" -H "$json" -d '{"name":"CI fixture","mobile":"9999999999","category":"GrowthOS","consent":"yes"}' "$base")" = 503
+          head -c 8193 /dev/zero | tr '\\000' x > /tmp/winfly-oversize
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" -H "$json" --data-binary @/tmp/winfly-oversize "$base")" = 413
       - uses: actions/upload-artifact@v4
         with:
           name: winfly-preview
